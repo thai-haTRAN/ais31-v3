@@ -278,3 +278,58 @@ def tail_exact_uniform(m, x):
                     dst[cap] += over * cf
         D = E
     return Fraction(D[n][cap], WORDS ** n)
+
+
+# ------------------------------------------------- the scheme run on data
+# AIS 31 v3.0 sec. 5.5.2, Scenario I: poker basic tests of m bits, N tests per
+# suite, rules ER1a (C > xa), ER1b (k consecutive C > xb), ER2 (smoothed value
+# outside [u, v]) and ER3 (poker over the whole suite > xt).
+SCENARIO_I = dict(m=1024, N=1024, k=5, beta=1 / 32, t=5, xa=75.0, xb=34.0,
+                  u=11.0, v=20.5, xt=150.0)
+
+
+def run_scheme(bits, S=SCENARIO_I, rounding="half_even"):
+    """Run the online scheme on a 0/1 array.
+
+    A suite stops at its first ER1 or ER2 alarm, and the next suite starts
+    after the failing basic test.  Returns (alarms, suites started, basic
+    tests run).
+    """
+    b = np.asarray(bits, dtype=np.int64)
+    m, N = S["m"], S["N"]
+    nb = b.size // m
+    alarms = {"ER1a": 0, "ER1b": 0, "ER2": 0, "ER3": 0}
+    suites = tests = j = 0
+    while j + N <= nb:
+        h, run, alarm = 15.0, 0, None
+        tot = np.zeros(16, dtype=np.int64)
+        for i in range(N):
+            blk = b[(j + i) * m:(j + i + 1) * m]
+            w = 8 * blk[0::4] + 4 * blk[1::4] + 2 * blk[2::4] + blk[3::4]
+            f = np.bincount(w, minlength=16)
+            tests += 1
+            tot += f
+            n = m // 4
+            c = 16.0 / n * float((f * f).sum()) - n
+            if c > S["xa"]:
+                alarm = "ER1a"
+                break
+            run = run + 1 if c > S["xb"] else 0
+            if run >= S["k"]:
+                alarm = "ER1b"
+                break
+            h = float(_round((1 - S["beta"]) * h + S["beta"] * c, S["t"], rounding))
+            if not (S["u"] <= h <= S["v"]):
+                alarm = "ER2"
+                break
+        if alarm is None:
+            nt = N * (m // 4)
+            if 16.0 / nt * float((tot * tot).sum()) - nt > S["xt"]:
+                alarm = "ER3"
+        if alarm:
+            alarms[alarm] += 1
+            j += i + 1 if alarm != "ER3" else N
+        else:
+            j += N
+        suites += 1
+    return alarms, suites, tests
