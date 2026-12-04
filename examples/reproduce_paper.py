@@ -7,8 +7,12 @@ NIST SP 800-90B sample files (Sec. 5.1, Table 5):
 Raw bits of a ring-oscillator TRNG on an Arty A7 board (Sec. 5.2):
     P(1) = 0.5006, lag-one correlation -0.56, T1 passes, T2 to T4 fail,
     ER1a alarm in all 1086 basic poker tests of the AIS 31 scheme.
+Checks of the AIS 31 part (Sec. 4.1):
+    exact poker distribution sums to one and matches the closed-form moments,
+    exact P(alarm by ER1a, ER1b or ER2) per suite of Scenario I is 0.0592 and
+    0.8594 for P(1) = 0.525 and 0.530 (Table 12 of AIS 31: 0.0586, 0.8560).
 
-Usage:  python examples/reproduce_paper.py      (about 2 min)
+Usage:  python examples/reproduce_paper.py      (about 3 min)
 """
 import hashlib
 import os
@@ -83,6 +87,24 @@ def main():
           % (b.size, p1, r1))
     print("AIS 31 Scenario I: %d suites, %d basic tests, alarms %s  match %s"
           % (suites, tests, al, "yes" if same else "NO"))
+    c, pr, tail = O.poker_pmf(1024, 0.5)
+    mean, sd = O.poker_moments(1024, 0.5)
+    m2 = (pr * c).sum()
+    s2 = np.sqrt((pr * (c - m2) ** 2).sum())
+    same = abs(pr.sum() + tail - 1) < 1e-12 and abs(mean - m2) < 1e-9 and abs(sd - s2) < 1e-9
+    good.append(same)
+    print("\npoker pmf: sum %.15f, mean %.6f, sd %.6f  match %s"
+          % (pr.sum() + tail, m2, s2, "yes" if same else "NO"))
+    S = O.SCENARIO_I
+    for p, exp, bsi in ((0.525, 0.0592, 0.05856), (0.530, 0.8594, 0.85597)):
+        c, pr, tail = O.poker_pmf(S["m"], p)
+        pa = O.suite_alarm(c, pr, tail, S["N"], S["k"], S["beta"], S["t"],
+                           S["xa"], S["xb"], S["u"], S["v"])
+        same = round(pa, 4) == exp
+        good.append(same)
+        print("Scenario I, P(1) = %.3f: P(alarm by ER1/ER2 per suite) = %.4f "
+              "(Table 12 of AIS 31: %.5f)  match %s"
+              % (p, pa, bsi, "yes" if same else "NO"))
     print("\n---- %s" % ("all numbers agree with the paper" if all(good)
                          else "SOME NUMBERS DIFFER"))
     sys.exit(0 if all(good) else 1)
