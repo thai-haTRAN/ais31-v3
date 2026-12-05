@@ -15,6 +15,8 @@ authors on request.
 |---|---|
 | `ais31_v3.py` | Black-box test suite $T_{\mathrm{irn}}$ of AIS 31 v3.0: T1 monobit, T2 poker, T3 MultiMMC, T4 LZ78Y |
 | `ais31_online.py` | Exact failure probabilities of the online test scheme of AIS 31 v3.0, Sec. 5.5 |
+| `ais31_gui.py`, `ais31_view.py` | Graphical interface: T_irn, the online scheme with editable parameters, plots and report |
+| `examples/gui_check.py` | Headless check of the interface model |
 | `examples/reproduce_paper.py` | Reproduces every AIS 31 number of the paper from `data/` |
 | `data/` | NIST sample files and the FPGA raw bits used in the paper |
 | `examples/compare_bsi_java.py` | Compares T1 and T2 with the Java test suite of BSI (needs Java and the BSI download) |
@@ -28,6 +30,24 @@ Python 3.10 or later, NumPy and SciPy:
 ```
 pip install -r requirements.txt
 ```
+
+## Graphical interface
+
+```
+python ais31_gui.py [FILE]
+```
+
+Open a file, choose its format (bytes MSB or LSB first, or one W-bit sample per byte), and
+press Run (F5). The Summary tab lists T1 to T4 of $T_{\mathrm{irn}}$ with their rules, the alarms
+of rules ER1a, ER1b, ER2 and ER3 of the online scheme, and the exact probability of an alarm
+by ER1 or ER2 per suite for an iid source with the measured P(1) and for an ideal source. The
+Plots tab shows each $T_{\mathrm{irn}}$ value inside its pass region, the poker values of the
+basic tests against `xa` and `xb`, the history value of rule ER2 against `[u, v]`, and the
+distribution of the poker values against the exact one. The parameters of the online scheme
+start at Scenario I and can be changed; Recompute online (F6) reruns only the online part on
+the loaded bits. Reports (Markdown) and plots (PNG) can be saved. The interface needs Tk,
+which ships with the python.org installers for Windows and macOS. `examples/gui_check.py`
+checks the model behind it without a display.
 
 ## Reproducing the paper
 
